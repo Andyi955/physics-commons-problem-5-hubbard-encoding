@@ -5,8 +5,8 @@
    - Exact on-site bound: 4 L^2
    - Exact N_u = Z_u (tournament / CZ-JW) isoperimetric lower bound
    - Star-anticommutation hopping lower bound
-3. Test spin-separated vs spin-coupled FULL Clifford optimization (2-qubit Cliffords +
-   Majorana swaps + 4-Majorana transvections) on L = 2, 3, 4 to definitively test:
+3. Test spin-separated vs spin-coupled FULL Clifford heuristic optimization (2-qubit Cliffords +
+   Majorana swaps + 4-Majorana transvections) on L = 2, 3, 4 for heuristic comparison of:
    (a) Does full Clifford beat ternary trees?
    (b) Does cross-spin Clifford entanglement strictly beat spin-separated Clifford?
    (c) How much do 4-Majorana reflections help escape 2-qubit Clifford local minima?
@@ -73,8 +73,10 @@ def compute_tournament_lower_bound(L: int) -> Tuple[int, int]:
     - Since phi(k) = min_{|S|=k} |partial S| is concave (Wait: verify concavity/submodularity, and
       check by Landau's theorem that out-degrees of any tournament are majorized by (0, 1, ..., N-1)!
       For a concave function, Schur-concavity gives sum phi(|S_w|) >= sum_{k=0}^{N-1} phi(k)!).
-    Wait: phi(k) on discrete integer grid has tiny non-concavities of +-1; to be 100% rigorous we take
-    the exact lower concave hull of phi(k), AND also report the direct sum_{k=0}^{N-1} phi(k)!
+    Wait: phi(k) on the discrete integer grid is not strictly concave (tiny +-1 non-concavities),
+    so Karamata's inequality applies rigorously to the strictly concave minorant g(k) <= phi(k)
+    rather than directly to phi(k). We therefore return BOTH the proved concave lower bound
+    from sum_{k=0}^{N-1} g(k) and the transitive-degree reference sum from sum_{k=0}^{N-1} phi(k).
     """
     N = L * L
     E = 2 * L * (L - 1)
@@ -360,7 +362,7 @@ def main():
     for L in (4, 8, 16):
         rig, direct = compute_tournament_lower_bound(L)
         jw_row = eval_cost_breakdown(*spin_separated_lift(*jw_from_order(L, order_row_major(L)), L), L)["total"]
-        print(f"  L={L:2d}: JW_row={jw_row:6d} | Rigorous Concave LB={rig:6d} | Direct Discrete LB={direct:6d}")
+        print(f"  L={L:2d}: JW_row={jw_row:6d} | Proved Concave LB={rig:6d} | Transitive-Degree Ref Sum={direct:6d}")
 
     print("\n=== 2. SPIN-SEPARATED vs SPIN-COUPLED FULL CLIFFORD ILS ON L = 2, 3, 4 ===")
     for L in (2, 3, 4):

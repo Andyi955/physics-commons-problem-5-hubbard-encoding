@@ -185,6 +185,104 @@ impl Sp6Table {
         (best_wt - cur_wt, best_idx)
     }
 
+    /// Audit ALL 1,119 non-trivial right cosets of Sp(6, F2) / (Local^3 x S_3) on triple `(a, b, c)`.
+    /// Returns `(min_delta_all, neg_all, zero_all, pos_all, min_delta_3q, neg_3q, zero_3q, pos_3q)`,
+    /// where `*_3q` restricts to the 1,092 genuine 3-qubit cosets (`gates.len() >= 2`),
+    /// excluding the 27 embedded 2-qubit cosets (`gates.len() == 1`).
+    #[inline]
+    pub fn audit_triple_all<const NW: usize, const TW: usize, const MW: usize>(
+        &self,
+        st: &State<NW, TW, MW>,
+        a: usize,
+        b: usize,
+        c: usize,
+    ) -> (i32, u64, u64, u64, i32, u64, u64, u64) {
+        let mut active = st.q_wmask[a] | st.q_wmask[b] | st.q_wmask[c];
+        if active == 0 {
+            let n_all = (self.cosets.len() - 1) as u64;
+            let n_3q = self.cosets.iter().skip(1).filter(|cs| cs.gates.len() >= 2).count() as u64;
+            return (0, 0, n_all, 0, 0, 0, n_3q, 0);
+        }
+        let mut hist = [0u16; 64];
+        while active != 0 {
+            let w = active.trailing_zeros() as usize;
+            active &= active - 1;
+            let xa = st.qx[a][w];
+            let za = st.qz[a][w];
+            let xb = st.qx[b][w];
+            let zb = st.qz[b][w];
+            let xc = st.qx[c][w];
+            let zc = st.qz[c][w];
+
+            let mut nz = xa | za | xb | zb | xc | zc;
+            while nz != 0 {
+                let bit = nz.trailing_zeros() as usize;
+                nz &= nz - 1;
+                let pa = ((xa >> bit) & 1) | (((za >> bit) & 1) << 1);
+                let pb = ((xb >> bit) & 1) | (((zb >> bit) & 1) << 1);
+                let pc = ((xc >> bit) & 1) | (((zc >> bit) & 1) << 1);
+                let pat = (pa | (pb << 2) | (pc << 4)) as usize;
+                hist[pat] += 1;
+            }
+        }
+
+        let mut nz_pats = [(0usize, 0i32); 64];
+        let mut n_nz = 0usize;
+        let mut cur_wt = 0i32;
+        for pat in 1..64usize {
+            let cnt = hist[pat] as i32;
+            if cnt != 0 {
+                nz_pats[n_nz] = (pat, cnt);
+                n_nz += 1;
+                cur_wt += cnt * (self.cosets[0].wt[pat] as i32);
+            }
+        }
+
+        let mut min_all = i32::MAX;
+        let mut neg_all = 0u64;
+        let mut zero_all = 0u64;
+        let mut pos_all = 0u64;
+
+        let mut min_3q = i32::MAX;
+        let mut neg_3q = 0u64;
+        let mut zero_3q = 0u64;
+        let mut pos_3q = 0u64;
+
+        for coset in self.cosets.iter().skip(1) {
+            let mut wt = 0i32;
+            for k in 0..n_nz {
+                let (pat, cnt) = nz_pats[k];
+                wt += cnt * (coset.wt[pat] as i32);
+            }
+            let d = wt - cur_wt;
+            if d < min_all {
+                min_all = d;
+            }
+            if d < 0 {
+                neg_all += 1;
+            } else if d == 0 {
+                zero_all += 1;
+            } else {
+                pos_all += 1;
+            }
+            if coset.gates.len() >= 2 {
+                if d < min_3q {
+                    min_3q = d;
+                }
+                if d < 0 {
+                    neg_3q += 1;
+                } else if d == 0 {
+                    zero_3q += 1;
+                } else {
+                    pos_3q += 1;
+                }
+            }
+        }
+        (
+            min_all, neg_all, zero_all, pos_all, min_3q, neg_3q, zero_3q, pos_3q,
+        )
+    }
+
     /// Find a random (reservoir-sampled) non-trivial Sp(6, F2) coset on `(a, b, c)` with:
     /// - `delta < 0` (always preferred if any exists), OR
     /// - `gates.len() >= min_gates` and `delta <= max_delta` (steps cleanly off ternary trees!).

@@ -1,9 +1,12 @@
+mod audit;
 mod init;
 mod problem;
 mod rng;
 mod search;
 mod sp6;
 mod state;
+
+use crate::audit::run_exact_clifford_audit;
 
 use crate::init::{
     init_balanced_ternary, init_bk, init_bk_2d_rowcol, init_jw, init_paired_binary_ternary,
@@ -22,7 +25,7 @@ use std::time::{Duration, Instant};
 
 struct Args {
     l: usize,
-    mode: String, // "single", "full", "both", "polish", "sp6", "diag"
+    mode: String, // "single", "full", "both", "polish", "sp6", "audit-clifford", "diag"
     time_secs: f64,
     full_time_secs: Option<f64>,
     threads: usize,
@@ -84,6 +87,9 @@ fn parse_args() -> Args {
             }
             "--test" => {
                 args.run_tests = true;
+            }
+            "--audit-clifford" => {
+                args.mode = "audit-clifford".to_string();
             }
             other => {
                 eprintln!("Unknown arg: {other}");
@@ -303,6 +309,15 @@ fn run_for_size<
     }
 
     let sp6 = Sp6Table::build();
+
+    if args.mode == "audit-clifford" {
+        let p = args
+            .init_paths
+            .first()
+            .expect("--audit-clifford requires --init <path>");
+        run_exact_clifford_audit::<NW2, TW2, MW2>(&full_prob, &sp6, p, args.threads);
+        return;
+    }
 
     if args.mode == "sp6" {
         let p = args.init_paths.first().expect("--mode sp6 requires --init <path>");
@@ -556,10 +571,10 @@ fn main() {
         return;
     }
     match args.l {
-        2 | 4 | 8 => run_for_size::<1, 6, 2, 2, 10, 4>(&args),
+        2 | 3 | 4 | 8 => run_for_size::<1, 6, 2, 2, 10, 4>(&args),
         16 => run_for_size::<4, 23, 8, 8, 42, 16>(&args),
         other => {
-            eprintln!("Unsupported L={other}; supported: 2, 4, 8, 16");
+            eprintln!("Unsupported L={other}; supported: 2, 3, 4, 8, 16");
             std::process::exit(1);
         }
     }

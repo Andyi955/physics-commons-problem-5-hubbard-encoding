@@ -12,7 +12,7 @@ Checks EVERY lemma and assumption exhaustively:
      and 50,000 random + adversarial subsets of G_3, G_4, G_8, G_16!
   3. Exhaustive verification of the rooted ternary tree bijection (1 vacuum leaf, exact degree sum)
      and exact node-count formula for coupled-spin 4-body Steiner term wt(N_0)+wt(N_1)+wt(H)!
-  4. Exhaustive numerical verification of Theorem 8 (Coupled-Spin Subadditivity Barrier):
+  4. Numerical verification of the coupled-spin cut-subadditivity check (THEORY_REPORT.md Section 6.4):
      checks for ALL (m_up, m_dn) with m_up, m_dn >= 1 on L=2,3,4,8,16 whether
      cut_coupled(m_up, m_dn) >= psi_L(m_up + m_dn), and quantifies exact coupled-spin bound!
 """
